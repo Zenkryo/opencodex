@@ -40,6 +40,7 @@ export interface WorkspaceProvider {
   defaultModel?: string;
   apiKeyTransport?: "x-api-key" | "bearer";
   /** Static/configured model ids from provider config (offline fallback). */
+  codeartsProjectId?: string;
   models?: string[];
   /** Whether the proxy fetches the provider's live model catalog (default true). */
   liveModels?: boolean;

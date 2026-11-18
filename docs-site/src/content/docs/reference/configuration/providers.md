@@ -461,6 +461,7 @@ Providers can expose a built-in shorthand, such as `agy` for `google-antigravity
 | `desktopExecutor?` | `DesktopExecutorConfig` | Cursor only: external computer-use and record-screen commands. |
 | `unsafeAllowNativeLocalExec?` | `boolean` | Cursor legacy boolean, equivalent to `nativeLocalExec: "on"` only when the newer field is unset. |
 | `nativeLocalExec?` | `"off" \| "codex-sandbox" \| "on"` | Cursor local-exec policy. `off` is default; `codex-sandbox` currently fails closed like `off`. |
+| `sshTunnel?` | `{ user, host, port?, targetHost?, targetPort?, localPort? }` | Opt-in SSH tunnel for this provider's outbound requests. When present, opencodex spawns `ssh -D localPort -N user@sshHost -p sshPort` and routes this provider's requests through the local SOCKS5 port. `user` (ssh login name) and `host` (ssh server hostname or IP) are required. `port` defaults to 22. `targetHost`/`targetPort` default to the provider's `baseUrl` host/port. `localPort` defaults to a free port chosen by the tunnel manager. The operator must already have passwordless SSH access (key agent or `~/.ssh` keys); opencodex never supplies a passphrase. The tunnel process lives for the proxy process and is torn down on stop. Multiple providers sharing the same identity reuse one `ssh` process. |
 
 For native Responses, the same opt-in also covers a clean EOF after only lifecycle events. The self-contained-request and replacement limits still apply. Requests outside those limits are not inspected, so their streams are never held. A direct stream receives the original response head within 200 milliseconds while the upstream is still quiet. The replacement supplies its own status and headers only if it is selected before that head is returned: a direct stream's reset or EOF must happen within those 200 milliseconds, and the replacement's head must arrive within 15 seconds of the original response, or the stall timeout if that is shorter. Non-streaming requests collected into JSON and combo targets have no 200-millisecond window and may wait that long before choosing a head, because their client receives no head until the response is collected or selected. After the head is returned, what a replacement must match depends on how the stream ended. A read error keeps the reset lane's existing behaviour: the replacement's body is published behind the original head as it always has been. A clean prelude-only EOF is stricter, because it is a different attempt answering the same turn: the replacement must agree with the committed head on status, status text, content-type media type, \`openai-model\` and \`x-codex-turn-state\`. Volatile and hop-by-hop headers (\`date\`, request ids, \`cf-ray\`, \`server-timing\`, \`x-ratelimit-*\`, \`openai-processing-ms\`, \`content-length\`, \`transfer-encoding\`, \`connection\`, \`keep-alive\`) never have to match, since the client already holds the original head's values and a real origin varies them per attempt. A mismatch retains the original stream and its error. Direct streams still being inspected after that point receive an SSE keepalive comment with the head and then every 15 seconds; combo preflight holds these comments until it selects a response.
 
@@ -629,6 +630,63 @@ proxy, and pins another provider to a direct connection:
   }
 }
 ```
+
+### SSH tunnel
+
+Set `sshTunnel` on a provider when its upstream LLM API is only reachable through a specific SSH
+host that you can log into passwordlessly. Opencodex spawns a local SOCKS5 tunnel (`ssh -D`) and routes the provider's requests through it:
+
+```json
+{
+  "providers": {
+    "tunnel-gateway": {
+      "adapter": "openai-chat",
+      "baseUrl": "https://api.internal-llm.example/v1",
+      "sshTunnel": {
+        "user": "opencodex",
+        "host": "bastion.example.com",
+        "port": 22,
+        "targetHost": "api.internal-llm.example",
+        "targetPort": 443,
+        "localPort": 12345
+      }
+    }
+  }
+}
+```
+
+- `user` and `host` are required. `user` is the SSH login name on the tunnel host; `host` is the
+  SSH server hostname or IP.
+- `port` defaults to 22.
+- `targetHost`/`targetPort` are accepted for configuration compatibility and default to the provider's
+  `baseUrl` host and port. Routing is SOCKS5, so the request's own destination is what the tunnel
+  dials; they do not change where a request goes.
+- `localPort` defaults to a free local port chosen by the tunnel manager; set it explicitly when
+  you want a stable local listen port.
+
+Passwordless SSH access must already be configured by the operator (key agent or `~/.ssh` keys).
+Opencodex never supplies a passphrase and never reads SSH private keys itself.
+
+The tunnel process lives for the proxy process and is torn down on stop. Multiple providers
+sharing the same `(user, host, port)` identity reuse one `ssh` process.
+
+```json
+{
+  "providers": {
+    "tunnel-gateway": {
+      "adapter": "openai-chat",
+      "baseUrl": "https://api.internal-llm.example/v1",
+      "sshTunnel": {
+        "user": "opencodex",
+        "host": "bastion.example.com"
+      }
+    }
+  }
+}
+```
+
+With only `user` and `host`, opencodex connects to port 22, forwards to the provider's `baseUrl`
+host/port on the far side, and listens on a free local port.
 
 ### Operator-pinned reasoning effort
 
@@ -1986,3 +2044,16 @@ from the tool-call cache for those turns. Preserve their supplied reasoning for 
 See [Account auto-pause](/reference/configuration/account-auto-pause/) for configuration, qualifying refusals, and recovery.
 
 For a custom Ark Kimi Responses provider, set `arkKimiResponsesModels` to an array of exact upstream model or endpoint IDs that reject encrypted-output includes and orphan reasoning replay. It is unset by default; use the upstream ID, not the display alias.
+### Huawei CodeArts
+
+Choose **Huawei CodeArts** in the provider catalog to add a CodeArts snap-access account. Enter
+the Huawei Cloud Access Key (AK), Secret Key (SK), and the project ID for the region. The preset
+uses the `cn-north-4` snap-access endpoint and a static model list. AK, SK, and project ID are saved
+in `config.json` like other provider settings; provider configuration responses omit the SK.
+
+To change credentials later, replace the Access Key from the provider's API key list. In Settings, enter a new
+Secret Key (leave it blank to keep the saved one) or edit the Project ID, then save. Requests use Huawei's
+SDK-HMAC-SHA256 authentication and CodeArts session headers.
+
+The provider sends OpenAI Chat Completions requests to the configured snap-access `/api/v2` URL.
+The selected model ID must be available to the Huawei Cloud project associated with the credentials.

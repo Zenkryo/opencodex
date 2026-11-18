@@ -185,6 +185,7 @@ export default function AddProviderModal({
         apiKey: "",
         apiKeyTransport: undefined,
         defaultModel: p.defaultModel ?? "",
+        ...(p.id === "codearts" ? { codeartsSecretKey: "", codeartsProjectId: "" } : {}),
         ...(p.id === "google-vertex" ? { googleMode: "vertex" as const, project: "", location: "" } : {}),
         allowPrivateNetwork: false,
       },
@@ -204,6 +205,7 @@ export default function AddProviderModal({
       : form.baseUrl.trim();
     if (!reserved && !form.name.trim()) { dispatch({ type: "set-error", error: t("modal.nameRequired") }); return; }
     if (!reserved && !resolvedBaseUrl) { dispatch({ type: "set-error", error: t("modal.baseUrlRequired") }); return; }
+    if (form.adapter === "codearts" && (!form.apiKey.trim() || !form.codeartsSecretKey?.trim() || !form.codeartsProjectId?.trim())) { dispatch({ type: "set-error", error: t("modal.codeartsCredentialsRequired") }); return; }
     if (!reserved && /\{[^}]*\}/.test(resolvedBaseUrl)) { dispatch({ type: "set-error", error: t("modal.baseUrlPlaceholderError") }); return; }
     const submitForm = { ...form, baseUrl: resolvedBaseUrl };
     let postBody: { name: string; provider: ProviderPayload };

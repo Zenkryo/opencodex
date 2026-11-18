@@ -35,6 +35,7 @@ export interface ProviderSettingsDraft {
   project: string;
   location: string;
   defaultModel: string;
+  codeartsProjectId: string;
   authMode: string;
   apiKeyTransport: "x-api-key" | "bearer";
   note: string;
@@ -155,6 +156,7 @@ export function providerSettingsDraftFromItem(item: WorkspaceItem): ProviderSett
     baseUrl: item.baseUrl,
     project: item.project ?? "",
     location: item.location ?? "",
+    codeartsProjectId: item.codeartsProjectId ?? "",
     defaultModel: item.defaultModel ?? "",
     authMode: String(item.authMode ?? (item.keyOptional ? "local" : "key")),
     apiKeyTransport: item.apiKeyTransport ?? "x-api-key",
@@ -349,6 +351,9 @@ export function providerSettingsDeltaPatch(
     if (draft.location.trim() !== baseline.location.trim()) patch.location = draft.location.trim();
   }
   if (liveModelDiscoverySupported && draft.liveModels !== baseline.liveModels) patch.liveModels = draft.liveModels;
+  if (adapter === "codearts" && draft.codeartsProjectId.trim() !== baseline.codeartsProjectId.trim()) {
+    patch.codeartsProjectId = draft.codeartsProjectId.trim();
+  }
   if (supportsReasoningReplay && draft.preserveReasoningReplay !== baseline.preserveReasoningReplay) {
     patch.preserveResponsesReasoningContent = draft.preserveReasoningReplay;
   }
@@ -384,6 +389,7 @@ export function rebaseProviderSettingsDraft(
     baseUrl: pick("baseUrl"),
     project: pick("project"),
     location: pick("location"),
+    codeartsProjectId: pick("codeartsProjectId"),
     defaultModel: pick("defaultModel"),
     authMode: pick("authMode"),
     apiKeyTransport: pick("apiKeyTransport"),

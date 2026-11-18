@@ -14,6 +14,13 @@ export interface ProviderPayloadForm {
   googleMode?: "vertex";
   project?: string;
   location?: string;
+  codeartsSecretKey?: string;
+  codeartsProjectId?: string;
+  sshTunnel?: {
+    user: string;
+    host: string;
+    port?: number;
+  };
 }
 
 export interface ProviderPostPreset {
@@ -89,6 +96,13 @@ export interface ProviderPayload {
   project?: string;
   location?: string;
   liveModels?: boolean;
+  codeartsSecretKey?: string;
+  codeartsProjectId?: string;
+  sshTunnel?: {
+    user: string;
+    host: string;
+    port?: number;
+  };
 }
 
 export function buildProviderPayload(form: ProviderPayloadForm): ProviderPayload {
@@ -112,6 +126,10 @@ export function buildProviderPayload(form: ProviderPayloadForm): ProviderPayload
   if (form.authMode === "key" && form.apiKey.trim()) {
     provider.apiKey = form.apiKey.trim();
   }
+  if (form.adapter === "codearts") {
+    if (form.codeartsSecretKey?.trim()) provider.codeartsSecretKey = form.codeartsSecretKey.trim();
+    if (form.codeartsProjectId?.trim()) provider.codeartsProjectId = form.codeartsProjectId.trim();
+  }
   if (form.adapter.trim() === "anthropic" && form.authMode === "key" && form.apiKeyTransport === "bearer") {
     provider.apiKeyTransport = "bearer";
   }
@@ -123,6 +141,14 @@ export function buildProviderPayload(form: ProviderPayloadForm): ProviderPayload
   }
   if (canConfigureResponsesReasoningReplay(form) && form.preserveResponsesReasoningContent === true) {
     provider.preserveResponsesReasoningContent = true;
+  }
+  if (form.sshTunnel) {
+    const tunnel: ProviderPayload["sshTunnel"] = {
+      user: form.sshTunnel.user.trim(),
+      host: form.sshTunnel.host.trim(),
+    };
+    if (form.sshTunnel.port) tunnel.port = form.sshTunnel.port;
+    provider.sshTunnel = tunnel;
   }
 
   return provider;

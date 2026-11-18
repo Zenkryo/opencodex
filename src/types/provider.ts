@@ -324,6 +324,10 @@ export interface ModelCapabilities extends ReasoningCapabilities {
  * retries are allowed; OAuth/forward credentials and local runtimes are never replayed.
  */
 export interface OcxProviderConfig {
+  /** Huawei CodeArts snap-access signing secret; never exposed by management DTOs. */
+  codeartsSecretKey?: string;
+  /** Huawei CodeArts project ID paired with the configured AK/SK. */
+  codeartsProjectId?: string;
   /** Explicit builtin Pool 2 provenance; endpoints never imply ownership. */
   anthropicOAuthInstance?: "anthropic2";
   /** Independent Anthropic pool settings; valid only on providers.anthropic2. */
@@ -1276,4 +1280,27 @@ export interface OcxProviderConfig {
    * loopback-origin or origin-less callers.
    */
   nativeLocalExec?: "off" | "codex-sandbox" | "on";
+  /**
+   * Opt-in SSH tunnel for this provider's outbound requests.
+   *
+   * When present, the proxy spawns `ssh -D localPort -N user@sshHost -p sshPort`
+   * and routes this provider's requests through that SOCKS5 tunnel. The operator
+   * must already have passwordless SSH access to `user@host` (key agent or
+   * ~/.ssh keys); the proxy never handles a passphrase. The tunnel process lives
+   * for the proxy process and is torn down on stop.
+   */
+  sshTunnel?: {
+    /** SSH login user on the tunnel host. */
+    user: string;
+    /** SSH server hostname or IP. */
+    host: string;
+    /** SSH server port. Defaults to 22. */
+    port?: number;
+    /** Upstream host reached through the tunnel; defaults to the provider baseUrl host. */
+    targetHost?: string;
+    /** Upstream port reached through the tunnel; defaults to the provider baseUrl port. */
+    targetPort?: number;
+    /** Preferred local listen port; a free port is chosen when omitted. */
+    localPort?: number;
+  };
 }

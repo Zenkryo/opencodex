@@ -29,6 +29,7 @@ import {
 } from "../config";
 import { flushConfigDirHardeningAndReaps } from "../config/paths";
 import { trackBackgroundWork } from "../lib/background-work";
+import { startSshTunnelReaper } from "../lib/ssh-tunnel";
 import { migrateStartupSubagentModels } from "./subagent-models-startup";
 import { migrateStartupReserveCapability } from "./reserve-capability-startup";
 import { migrateStartupXaiResponses } from "./xai-responses-startup";
@@ -233,6 +234,9 @@ function startServerWithSpendLedgerOwner(port: number | undefined, deps: StartSe
   warnAgentTaskRecoveryStartup(config);
   setLiveStateStoreConfig(config);
   applyProxyEnv(config, true);
+  // Start the periodic idle reaper for SSH tunnels (codex-relay parity: tunnels that
+  // see no outbound traffic are torn down after their idle timeout).
+  startSshTunnelReaper();
   assertServerAuthConfig(config);
   const managementAuth = deps.managementAuthState ?? initializeManagementAuthState(config);
   const managementSessionControl = createManagementSessionControl(managementAuth);

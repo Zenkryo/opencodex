@@ -135,6 +135,22 @@ import {
 
 export const PROVIDER_REGISTRY_EXTENDED: readonly ProviderRegistryEntry[] = [
   {
+    id: "codearts", label: "Huawei CodeArts", adapter: "codearts",
+    baseUrl: "https://snap-access.cn-north-4.myhuaweicloud.com/api/v2",
+    authKind: "key", dashboardPreset: true, preserveCustomDestination: true,
+    dashboardUrl: "https://console.huaweicloud.com/iam/",
+    note: "Huawei Cloud AK/SK and Project ID required.",
+    defaultModel: "glm-5.3",
+    models: ["deepseek-v4.1-flash-1017", "glm-5.3-flash", "deepseek-v4.1-flash", "glm-5.3", "kimi-k3.1-pro", "kimi-k3", "GLM-5.2", "glm-5.2-sft-harmony", "openpangu-2.0-pro", "openpangu-2.0-flash", "openpangu-2.1-pro"],
+    liveModels: false,
+    modelContextWindows: { "deepseek-v4.1-flash-1017": 1048576, "glm-5.3-flash": 1048576, "deepseek-v4.1-flash": 1048576, "glm-5.3": 1048576, "kimi-k3.1-pro": 1048576, "kimi-k3": 1048576, "GLM-5.2": 202752, "glm-5.2-sft-harmony": 202752, "openpangu-2.0-pro": 524288, "openpangu-2.0-flash": 524288, "openpangu-2.1-pro": 524288 },
+    modelMaxOutputTokens: { "deepseek-v4.1-flash-1017": 65536, "glm-5.3-flash": 65536, "deepseek-v4.1-flash": 65536, "glm-5.3": 65536, "kimi-k3.1-pro": 65536, "kimi-k3": 65536, "GLM-5.2": 65536, "glm-5.2-sft-harmony": 65535, "openpangu-2.0-pro": 65535, "openpangu-2.0-flash": 65535, "openpangu-2.1-pro": 65535 },
+    modelReasoningEfforts: { "deepseek-v4.1-flash-1017": ["low", "high", "max"], "glm-5.3-flash": ["low", "high", "max"], "deepseek-v4.1-flash": ["low", "high", "max"], "glm-5.3": ["low", "high", "max"], "kimi-k3.1-pro": ["low", "high", "max"], "kimi-k3": ["low", "high", "max"], "GLM-5.2": ["low", "high", "max"], "glm-5.2-sft-harmony": ["low", "high", "max"] },
+    modelDefaultReasoningEfforts: { "deepseek-v4.1-flash-1017": "high", "glm-5.3-flash": "high", "deepseek-v4.1-flash": "high", "glm-5.3": "max", "kimi-k3.1-pro": "high", "kimi-k3": "high", "GLM-5.2": "high", "glm-5.2-sft-harmony": "high" },
+    noReasoningModels: ["openpangu-2.0-pro", "openpangu-2.0-flash", "openpangu-2.1-pro"],
+    modelInputModalities: { "deepseek-v4.1-flash-1017": ["text", "image"], "glm-5.3-flash": ["text", "image"], "deepseek-v4.1-flash": ["text", "image"], "glm-5.3": ["text"], "kimi-k3.1-pro": ["text", "image"], "kimi-k3": ["text", "image"], "GLM-5.2": ["text"], "glm-5.2-sft-harmony": ["text"], "openpangu-2.0-pro": ["text"], "openpangu-2.0-flash": ["text"], "openpangu-2.1-pro": ["text"] },
+  },
+  {
     // Verified 2026-09-21: docs.typesafe.ai/introduction/quickstart and /api document the fixed
     // endpoint, Bearer auth, jev-latest, and TYPESAFE_API_KEY; typesafe.ai/legal/mca permits API integration.
     id: "jev",

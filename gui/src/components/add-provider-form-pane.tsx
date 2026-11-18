@@ -53,6 +53,11 @@ export function AddProviderFormPane({
   const t = useT();
   const subscriptionCli = isSubscriptionCliProvider(form);
 
+  const updateSshTunnel = (patch: Partial<ProviderPayloadForm["sshTunnel"]>) => {
+    const current = form.sshTunnel ?? { user: "", host: "" };
+    onFormChange({ ...form, sshTunnel: { ...current, ...patch } as ProviderPayloadForm["sshTunnel"] });
+  };
+
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
       {!isReservedForward && !isCustom && !isLocal && !preset.keyOptional && preset.note && (
@@ -83,7 +88,7 @@ export function AddProviderFormPane({
             onChange={adapter => onFormChange({ ...form, adapter })}
             options={adapterOptions(form.adapter).map(a => ({ value: a, label: a }))} />
         </AddProviderField>
-        {preset.baseUrlChoices && preset.baseUrlChoices.length > 0 ? (
+        {preset.id === "codearts" ? null : preset.baseUrlChoices && preset.baseUrlChoices.length > 0 ? (
           <>
             <AddProviderField label={t("modal.endpoint")}>
               <Select
@@ -132,6 +137,26 @@ export function AddProviderFormPane({
           <p className="muted text-hint">{t("modal.allowPrivateNetworkHint")}</p>
         )}
       </>}
+      {isCustom && (
+        <fieldset style={{ border: "1px solid var(--border)", borderRadius: "var(--radius)", padding: "12px 16px", marginTop: 8, background: "var(--panel)", color: "var(--foreground)" }}>
+          <legend style={{ fontSize: "var(--text-sm)", fontWeight: 600, color: "var(--muted)", padding: "0 6px" }}>{t("modal.sshTunnel.title")}</legend>
+          <div style={{ display: "flex", flexDirection: "column", gap: 10, marginTop: 8 }}>
+            <AddProviderField label={t("modal.sshTunnel.user")}>
+              <input className="input" value={form.sshTunnel?.user ?? ""} onChange={e => updateSshTunnel({ user: e.target.value })} placeholder={t("modal.sshTunnel.userPlaceholder")} />
+            </AddProviderField>
+            <AddProviderField label={t("modal.sshTunnel.host")}>
+              <input className="input" value={form.sshTunnel?.host ?? ""} onChange={e => updateSshTunnel({ host: e.target.value })} placeholder={t("modal.sshTunnel.hostPlaceholder")} />
+            </AddProviderField>
+            <AddProviderField label={t("modal.sshTunnel.port")}>
+              <input className="input" type="number" value={String(form.sshTunnel?.port ?? "")} onChange={e => {
+                const v = e.target.value.trim();
+                updateSshTunnel({ port: v ? Number(v) : undefined });
+              }} placeholder="22" />
+            </AddProviderField>
+            <p className="muted text-hint">{t("modal.sshTunnel.hint")}</p>
+          </div>
+        </fieldset>
+      )}
       {isCustom && canConfigureResponsesReasoningReplay(form) && (
         <ResponsesReasoningReplayControl checked={form.preserveResponsesReasoningContent === true}
           onChange={checked => onFormChange({ ...form, preserveResponsesReasoningContent: checked })} />
@@ -164,9 +189,17 @@ export function AddProviderFormPane({
               <IconKey style={{ width: 14, height: 14 }} />{t("modal.getApiKey", { label: preset.label })}<IconExternal style={{ width: 13, height: 13 }} />
             </a>
           )}
-          <AddProviderField label={t("modal.apiKey")}>
-            <input className="input" type="password" value={form.apiKey} onChange={e => onFormChange({ ...form, apiKey: e.target.value })} placeholder={t("modal.apiKeyPlaceholder")} />
+          <AddProviderField label={form.adapter === "codearts" ? t("modal.codeartsAK") : t("modal.apiKey")}>
+            <input className="input" type="password" autoComplete="off" value={form.apiKey} onChange={e => onFormChange({ ...form, apiKey: e.target.value })} placeholder={form.adapter === "codearts" ? t("modal.codeartsAKPlaceholder") : t("modal.apiKeyPlaceholder")} />
           </AddProviderField>
+          {form.adapter === "codearts" && <>
+            <AddProviderField label={t("modal.codeartsSK")}>
+              <input className="input" type="password" autoComplete="new-password" value={form.codeartsSecretKey ?? ""} onChange={e => onFormChange({ ...form, codeartsSecretKey: e.target.value })} />
+            </AddProviderField>
+            <AddProviderField label={t("modal.codeartsProjectId")}>
+              <input className="input" autoComplete="off" value={form.codeartsProjectId ?? ""} onChange={e => onFormChange({ ...form, codeartsProjectId: e.target.value })} />
+            </AddProviderField>
+          </>}
           {form.adapter === "anthropic" && form.authMode === "key" && (
             <AddProviderField label={t("modal.apiKeyTransport")}>
               <Select

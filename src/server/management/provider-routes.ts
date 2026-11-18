@@ -401,6 +401,22 @@ function applyProviderPatchFields(
     else delete next[field];
     touched = true;
   }
+  if (Object.hasOwn(rawBody, "codeartsProjectId")) {
+    const value = rawBody.codeartsProjectId;
+    if (typeof value !== "string") return { error: "codeartsProjectId must be a string" };
+    if (value.trim()) next.codeartsProjectId = value.trim();
+    else delete next.codeartsProjectId;
+    touched = true;
+  }
+  // Write-only: a blank value keeps the saved secret, so the dashboard never has to echo it.
+  if (Object.hasOwn(rawBody, "codeartsSecretKey")) {
+    const value = rawBody.codeartsSecretKey;
+    if (typeof value !== "string") return { error: "codeartsSecretKey must be a string" };
+    if (value.trim()) {
+      next.codeartsSecretKey = value.trim();
+      touched = true;
+    }
+  }
   if (Object.hasOwn(rawBody, "authMode")) {
     if (typeof rawBody.authMode !== "string") return { error: "authMode must be a string" };
     const mode = rawBody.authMode.trim();

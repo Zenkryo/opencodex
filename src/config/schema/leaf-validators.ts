@@ -324,6 +324,8 @@ function hostedToolDenialSchema(field: string) {
  * fields pass through (preserved for runtime extensions).
  */
 export const providerConfigSchema = z.object({
+  codeartsSecretKey: z.string().min(1).optional(),
+  codeartsProjectId: z.string().min(1).optional(),
   accountAutoPause: accountAutoPausePolicySchema.optional(),
   apiKeyPool: z.array(z.object({ id: z.string(), key: z.string(), label: z.string().optional(), addedAt: z.number().optional(), disabled: z.boolean().optional(), pauseRevision: z.string().optional(), pauseDetails: accountPauseDetailsSchema.optional() }).passthrough()).optional(),
   anthropicAccountPool: anthropicAccountPoolSchema,
@@ -404,6 +406,21 @@ export const providerConfigSchema = z.object({
   // refuses it, and an http(s) or socks5 URL replaces it for this provider only.
   proxy: providerProxySchema.optional(),
   noProxy: providerNoProxySchema.optional(),
+  // SSH tunnel for this provider's outbound requests (#ssh-tunnel). Absent means direct
+  // outbound per the provider's proxy/noProxy/egress settings. When present, the proxy
+  // spawns `ssh -D localPort -N user@host` and routes this provider's requests through
+  // that SOCKS5 tunnel. Passwordless SSH access must already be configured by the
+  // operator; the proxy never supplies a passphrase.
+  sshTunnel: z.object({
+    user: z.string().min(1, "sshTunnel.user must be a non-empty ssh login name"),
+    host: z.string().min(1, "sshTunnel.host must be a non-empty hostname or IP"),
+    port: z.number().int().min(1).max(65535).optional(),
+    // Accepted for forward-compatible configuration; the SOCKS transport currently
+    // derives its destination from the provider baseUrl.
+    targetHost: z.string().min(1).optional(),
+    targetPort: z.number().int().min(1).max(65535).optional(),
+    localPort: z.number().int().min(1).max(65535).optional(),
+  }).strict().optional(),
   // The management API accepts `null` as "clear this", so a config written before the POST
   // canonicalization below can hold one on disk. Rejecting it here would send the operator
   // through invalid-config recovery for a value the API told them was fine.

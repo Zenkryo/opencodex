@@ -158,6 +158,8 @@ export const PROVIDER_MODEL_RENAME_ROLES = {
   perMessageEffort: "none",
   noVisionModels: "list",
   googleMode: "none",
+  codeartsSecretKey: "none",
+  codeartsProjectId: "none",
   googleToolSchemaPolicy: "none",
   project: "none",
   location: "none",
@@ -168,6 +170,7 @@ export const PROVIDER_MODEL_RENAME_ROLES = {
   messagePhaseInference: "none",
   estimateMissingUsage: "none",
   tlsProfile: "none",
+  sshTunnel: "none",
 } as const satisfies Record<keyof OcxProviderConfig, ModelRenameRole>;
 
 function fieldsWithRole(role: ModelRenameRole): string[] {

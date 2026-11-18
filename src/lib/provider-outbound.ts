@@ -11,10 +11,11 @@ import { pinnedHttpGet, pinnedHttpPost } from "./pinned-http";
 import { configuredOutboundFetch, effectiveProxyFor, noProxyMatches, normalizeProxyHostname, schemeMatchedProxyFor } from "./proxy-env";
 import { InvalidProviderEgressError, resolveProviderEgress } from "./provider-egress";
 import { publicProviderBaseUrl } from "./provider-url";
+import { resolveSshTunnel } from "./ssh-tunnel";
 
 type ProviderGetInit = Omit<RequestInit, "body" | "method" | "redirect">;
 type ProviderPostInit = ProviderGetInit & { body: string };
-type ProviderOutboundConfig = Pick<OcxProviderConfig, "baseUrl" | "allowPrivateNetwork" | "proxy" | "noProxy"> & {
+type ProviderOutboundConfig = Pick<OcxProviderConfig, "baseUrl" | "allowPrivateNetwork" | "proxy" | "noProxy" | "sshTunnel"> & {
   fetch?: typeof globalThis.fetch;
 };
 export interface ProviderOutboundDependencies {
@@ -294,6 +295,13 @@ async function providerOutboundRequest(
     return provider.fetch(url, { ...init, method, redirect: "manual" });
   }
   const parsed = postUrl ?? new URL(url);
+  // SSH SOCKS5 tunnel for this provider: route discovery/connection-test traffic
+  // through a local ssh -D tunnel. The operator must already have passwordless SSH access.
+  let sshSocksProxy: string | null = null;
+  if (provider.sshTunnel) {
+    const { socksPort } = await resolveSshTunnel(provider.sshTunnel, provider.baseUrl);
+    sshSocksProxy = `socks5://127.0.0.1:${socksPort}`;
+  }
   // The provider's own route, decided against this request URL. `inherit` leaves every value
   // below exactly as the global decision computed it.
   const egress = resolveProviderEgress({ providerName: name, provider, url: parsed });
@@ -314,9 +322,10 @@ async function providerOutboundRequest(
   // that belongs to that choice, and `resolveProviderEgress` has already applied it. A
   // provider pinned to `direct` keeps the DNS-pinned transport, which reaches the peer
   // through no proxy at all — the one route on this path that needs nothing from Bun.
-  const proxyApplies = egress.kind === "inherit"
-    ? globalProxy !== null && !noProxyMatches(parsed)
-    : providerProxy !== null;
+  const proxyApplies = sshSocksProxy !== null
+    || (egress.kind === "inherit"
+      ? globalProxy !== null && !noProxyMatches(parsed)
+      : providerProxy !== null);
   // A cleartext body must go straight to the local peer: a proxy (global or provider route, and
   // the DNS-failure proxy degradation below, which needs one) would carry it off-host unencrypted.
   if (localCleartextPost && proxyApplies) {
@@ -378,7 +387,7 @@ async function providerOutboundRequest(
     assertSendAllowed();
     return configuredOutboundFetch(url, {
       ...init, method, redirect: "manual",
-      ...(providerProxy ? { proxy: providerProxy } : {}),
+      ...((sshSocksProxy ?? providerProxy) ? { proxy: sshSocksProxy ?? providerProxy } : {}),
     });
   }
   // A canonical TUN exception with no scheme-matched proxy must retain the
@@ -389,7 +398,7 @@ async function providerOutboundRequest(
     // proxy the admission assumed instead of letting fetch re-infer it from the environment.
     // An explicit provider proxy is always pinned, for the same reason and unconditionally:
     // the operator named the exit for this provider, so the environment must not re-decide it.
-    const proxy = providerProxy ?? ((allowMihomoIpv6FakeIp && bindingProxy) ? bindingProxy : undefined);
+    const proxy = sshSocksProxy ?? providerProxy ?? ((allowMihomoIpv6FakeIp && bindingProxy) ? bindingProxy : undefined);
     assertSendAllowed();
     return configuredOutboundFetch(url, { ...init, method, redirect: "manual", ...(proxy ? { proxy } : {}) });
   }

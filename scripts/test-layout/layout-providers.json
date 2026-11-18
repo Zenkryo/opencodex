@@ -1,7 +1,9 @@
 {
+  "codearts-provider.test.ts": "providers",
   "cursor-auto-tool-result-replay.test.ts": "providers/cursor",
   "provider-alias-template.test.ts": "providers",
   "provider-passive-wire-model.test.ts": "providers",
+  "ssh-tunnel-config.test.ts": "providers",
   "video-outbound-destination.test.ts": "videos",
   "passive-key-observation.test.ts": "providers",
   "claude-chat-gateway-tool-schema.test.ts": "providers",

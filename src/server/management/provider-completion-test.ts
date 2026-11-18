@@ -9,6 +9,8 @@ import { PROVIDER_REGISTRY } from "../../providers/registry";
 import { resolveModelAlias } from "../../providers/default-aliases";
 import { providerApiKeySelectionIsCurrent } from "../../providers/api-key-selection";
 import { resolveWireProtocolOverride } from "../adapter-resolve";
+import { effectiveAdapterContract } from "../../adapters/registry";
+import { codeartsSignedHeaders } from "../../adapters/codearts";
 import { openAIChatTransport, stripBracketedModelSuffix } from "../../adapters/openai-chat/wire";
 import { buildResponsesTransport } from "../../adapters/openai-responses/transport";
 import { openRouterProviderPayload, resolveOpenRouterRouting } from "../../providers/openrouter-routing";
@@ -76,15 +78,26 @@ function nativeModel(config: OcxConfig, name: string, row: OcxProviderConfig, mo
   const known = new Set([...(row.models ?? []), ...Object.keys(row.modelAliases ?? {})]);
   return known.has(model) ? model : resolveModelAlias(config, row, known, model, name) ?? model;
 }
+/** The wire an adapter actually speaks; a contract child such as codearts is OpenAI Chat. */
+function effectiveWire(adapter: string): Wire | undefined {
+  try {
+    const wire = effectiveAdapterContract(adapter).wire;
+    return wire === "openai-chat" || wire === "openai-responses" ? wire : undefined;
+  } catch {
+    return undefined;
+  }
+}
 function derive(config: OcxConfig, name: string, row: OcxProviderConfig, model: string) {
   const resolved = routedProviderConfig(name, row);
   const native = nativeModel(config, name, resolved, model);
   const routed = resolveWireProtocolOverride(name, native, resolved);
-  const wire = routed.adapter;
-  if (wire !== "openai-chat" && wire !== "openai-responses") throw new Error("unsupported adapter");
+  const wire = effectiveWire(routed.adapter);
+  if (!wire) throw new Error("unsupported adapter");
   const transport = wire === "openai-chat" ? openAIChatTransport(routed)
     : buildResponsesTransport(routed, { headers: new Headers() });
   const headers = new Headers(transport.headers);
+  // CodeArts signs the exact serialized body, so its Authorization is added after the body exists.
+  if (routed.adapter === "codearts") headers.delete("authorization");
   headers.set("Accept", "text/event-stream");
   const wireModel = routed.modelSuffixBracketStrip ? stripBracketedModelSuffix(native) : native;
   const openRouterRouting = wire === "openai-chat" ? resolveOpenRouterRouting(routed, native) : undefined;
@@ -135,8 +148,9 @@ export async function runProviderCompletionTest(
   let destinationRefused = false;
   try { snapshot = routedProviderConfig(name, metadata); } catch { destinationRefused = true; }
   const native = nativeModel(config, name, snapshot, model);
-  const wire = resolveWireProtocolOverride(name, native, snapshot).adapter;
-  if (wire !== "openai-chat" && wire !== "openai-responses") return { applicable: false, reason: "unsupported_adapter", adapter: wire };
+  const selectedAdapter = resolveWireProtocolOverride(name, native, snapshot).adapter;
+  const wire = effectiveWire(selectedAdapter);
+  if (!wire) return { applicable: false, reason: "unsupported_adapter", adapter: selectedAdapter };
   const now = deps.now ?? (() => performance.now());
   const result: Extract<ProviderCompletionTestResult, { applicable: true }> = {
     applicable: true, ok: false, provider: name, requestedModel: model,
@@ -180,6 +194,15 @@ export async function runProviderCompletionTest(
       ? { model: authority.wireModel, messages: [{ role: "user", content: COMPLETION_TEST_PROMPT }], stream: true, max_tokens: 32,
         ...(authority.providerRouting ? { provider: authority.providerRouting } : {}) }
       : { model: authority.wireModel, input: COMPLETION_TEST_PROMPT, stream: true, max_output_tokens: 32, store: false });
+    if (authority.routed.adapter === "codearts") {
+      const ak = authority.routed.apiKey?.trim();
+      const sk = authority.routed.codeartsSecretKey?.trim();
+      const projectId = authority.routed.codeartsProjectId?.trim();
+      if (!ak || !sk || !projectId) return fail("credential_missing");
+      for (const [name, value] of Object.entries(await codeartsSignedHeaders(authority.url, body, ak, sk, projectId))) {
+        authority.headers.set(name, value);
+      }
+    }
     const pending = providerOutboundPost(name, { ...authority.routed, allowPrivateNetwork: authority.allowLocalCleartextPost }, authority.url, { headers: authority.headers, body, signal }, {
       ...deps.outboundDependencies,
       allowLocalCleartextPost: authority.allowLocalCleartextPost,

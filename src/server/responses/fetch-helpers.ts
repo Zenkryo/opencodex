@@ -20,6 +20,7 @@ import {
 import { withUpstreamHttpVersion } from "../../lib/upstream-http-version";
 import { providerTlsFetch } from "../../lib/provider-tls-profile";
 import { inheritPassiveKeyProof, markPassiveKeyTransparent } from "../../lib/passive-key-fetch-proof";
+import { resolveSshTunnel } from "../../lib/ssh-tunnel";
 import type { CodexWsQuotaObserver } from "./codex-ws-metadata";
 import { configuredOutboundFetch } from "../../lib/proxy-env";
 import { isLoopbackUrl, rewriteUpstream } from "../../plugins/upstream-hooks";
@@ -336,7 +337,25 @@ export function providerFetch(
     { preconnect: globalThis.fetch.preconnect?.bind(globalThis.fetch) },
   ) as typeof globalThis.fetch);
   markPassiveKeyTransparent(configuredFetch);
-  const base = customExecutor ?? configuredFetch;
+  let base: typeof globalThis.fetch = customExecutor ?? configuredFetch;
+  // SSH tunnel-aware base: when sshTunnel is configured, route this provider's
+  // requests through an ssh -D SOCKS5 tunnel instead of connecting directly.
+  // The proxy never handles an SSH passphrase; the operator must already have
+  // passwordless SSH access. Returns the local SOCKS5 port to proxy through.
+  const sshTunnel = provider.sshTunnel;
+  if (sshTunnel) {
+    const unwrapped = base;
+    base = markEgressTransparentExecutor(Object.assign(
+      async (input: Parameters<typeof globalThis.fetch>[0], init?: RequestInit) => {
+        const { socksPort } = await resolveSshTunnel(sshTunnel, provider.baseUrl);
+        return unwrapped(input, {
+          ...init,
+          proxy: `socks5://127.0.0.1:${socksPort}`,
+        } as RequestInit);
+      },
+      { preconnect: unwrapped.preconnect?.bind(unwrapped) },
+    ) as typeof globalThis.fetch);
+  }
   const transport = options.providerName ? providerTlsFetch(options.providerName, provider, base) : base;
   const preconnect = (...args: Parameters<typeof globalThis.fetch.preconnect>): void => {
     // A TLS profile owns the handshake; a Bun preconnect would open a differently fingerprinted one.

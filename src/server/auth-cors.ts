@@ -1225,6 +1225,8 @@ const PROVIDER_CONFIG_FIELD_POLICY = {
   disabled: "editor",
   codexAccountMode: "editor",
   apiKey: "redacted",
+  codeartsSecretKey: "redacted",
+  codeartsProjectId: "editor",
   apiKeyTransport: "editor",
   apiKeyPool: "redacted",
   // Ordering preference only; it names no key material, so an editor may read and set it.
@@ -1343,6 +1345,7 @@ const PROVIDER_CONFIG_FIELD_POLICY = {
   messagePhaseInference: "editor",
   estimateMissingUsage: "editor",
   tlsProfile: "editor",
+  sshTunnel: "editor",
 } as const satisfies Record<keyof OcxProviderConfig, ProviderConfigFieldPolicy>;
 
 type ProviderFieldWithPolicy<Policy extends ProviderConfigFieldPolicy> = {

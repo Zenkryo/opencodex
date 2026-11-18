@@ -27,7 +27,7 @@ import type { CatalogPreset } from "../provider-catalog/provider-presets";
 import { authModeLabel } from "./ProviderRail";
 import { ProviderProtocolPanel } from "./ProviderProtocolPanel";
 import { ProviderKeyPacing, type KeyPacingDraft, type KeyPacingStatus } from "./ProviderKeyPacing";
-import type { WorkspaceItem, ProviderUpdateCallback } from "./types";
+import type { WorkspaceItem, ProviderUpdateCallback, ProviderUpdatePatch } from "./types";
 import {
   createProviderDraftStore,
   draftRequestPacing,
@@ -126,6 +126,9 @@ function ProviderSettingsForm({
   const [baseUrl, setBaseUrl] = useState(initial.draft.baseUrl);
   const [project, setProject] = useState(initial.draft.project);
   const [location, setLocation] = useState(initial.draft.location);
+  const [codeartsProjectId, setCodeartsProjectId] = useState(initial.draft.codeartsProjectId);
+  // Write-only: never part of the saved baseline, and cleared after a successful save.
+  const [codeartsSecretKey, setCodeartsSecretKey] = useState("");
   const [defaultModel, setDefaultModel] = useState(initial.draft.defaultModel);
   const [authMode, setAuthMode] = useState(initial.draft.authMode);
   const [apiKeyTransport, setApiKeyTransport] = useState(initial.draft.apiKeyTransport);
@@ -177,11 +180,11 @@ function ProviderSettingsForm({
   const [pacingStatus, setPacingStatus] = useState<PacingStatus | null>(null);
 
   const draft = useMemo<ProviderSettingsDraft>(() => ({
-    adapter, baseUrl, project, location, defaultModel, authMode, apiKeyTransport, note,
+    adapter, baseUrl, project, location, codeartsProjectId, defaultModel, authMode, apiKeyTransport, note,
     allowPrivateNetwork, preserveReasoningReplay, liveModels, cursorHttpVersion,
     pacingEnabled, keyPacing, pacingRpm, pacingDelay, pacingConcurrency, pacingModels,
   }), [adapter, allowPrivateNetwork, apiKeyTransport, authMode, baseUrl, cursorHttpVersion, defaultModel,
-    keyPacing, liveModels, location, note, pacingConcurrency, pacingDelay, pacingEnabled, pacingModels, pacingRpm,
+    keyPacing, liveModels, location, codeartsProjectId, note, pacingConcurrency, pacingDelay, pacingEnabled, pacingModels, pacingRpm,
     preserveReasoningReplay, project]);
 
   const applyDraft = (next: ProviderSettingsDraft) => {
@@ -189,6 +192,7 @@ function ProviderSettingsForm({
     setBaseUrl(next.baseUrl);
     setProject(next.project);
     setLocation(next.location);
+    setCodeartsProjectId(next.codeartsProjectId);
     setDefaultModel(next.defaultModel);
     setAuthMode(next.authMode);
     setApiKeyTransport(next.apiKeyTransport);
@@ -370,7 +374,9 @@ function ProviderSettingsForm({
       if (pacingEnabled && !pacingDraft.requestsPerMinute && !pacingDraft.minIntervalMs && !pacingDraft.maxConcurrentRequests && !pacingDraft.models && !pacingDraft.keys && pacingDraft.keySelection !== "round-robin") {
         setMsg({ ok: false, text: t("pws.pacingRuleRequired") }); return false;
       }
-      const { patch } = providerSettingsDeltaPatch(draft, baseline, item, nextBaseUrl);
+      const { patch: deltaPatch } = providerSettingsDeltaPatch(draft, baseline, item, nextBaseUrl);
+      const patch: ProviderUpdatePatch = { ...deltaPatch };
+      if (adapter.trim() === "codearts" && codeartsSecretKey.trim()) patch.codeartsSecretKey = codeartsSecretKey.trim();
       if (Object.keys(patch).length === 0) {
         setBaseline(draft);
         draftStore.clear(saveTarget, saveProvider);
@@ -378,6 +384,7 @@ function ProviderSettingsForm({
         return true;
       }
       const res = await onUpdateProvider(item.name, patch, formCapture);
+      if (res.ok) setCodeartsSecretKey("");
       if (authorityRef.current !== saveAuthority) return res.ok;
       // The save belongs to the target that started it. If the dashboard moved while the
       // request was in flight, its result must not be announced or applied on the new target.
@@ -574,6 +581,17 @@ function ProviderSettingsForm({
           <input className="input" value={location} onChange={e => setLocation(e.target.value)} placeholder="us-central1" />
         </label>
       </>}
+      {adapter.trim() === "codearts" && <>
+        <label className="pwi-settings-field">
+          <span className="pwi-settings-label">{t("modal.codeartsSK")}</span>
+          <input className="input" type="password" autoComplete="new-password" value={codeartsSecretKey}
+            onChange={e => setCodeartsSecretKey(e.target.value)} placeholder={t("modal.codeartsSKKeep")} />
+        </label>
+        <label className="pwi-settings-field">
+          <span className="pwi-settings-label">{t("modal.codeartsProjectId")}</span>
+          <input className="input" autoComplete="off" value={codeartsProjectId} onChange={e => setCodeartsProjectId(e.target.value)} />
+        </label>
+      </>}
       {adapter.trim() === "cursor" && (
         <label className="pwi-settings-field">
           <span className="pwi-settings-label">{t("pws.cursorTransport")}</span>
@@ -603,7 +621,7 @@ function ProviderSettingsForm({
         <span className="pwi-settings-label">{t("pws.authMode")}</span>
         {isPreset ? <input className="input" value={authModeLabel(item, t)} readOnly disabled /> : (
           <Select fullWidth label={t("pws.authMode")} value={authMode} onChange={setAuthMode} options={[
-            { value: "key", label: t("modal.badge.apiKey") },
+            { value: "key", label: adapter.trim() === "codearts" ? t("pws.auth.codeartsAkSk") : t("modal.badge.apiKey") },
             { value: "forward", label: t("pws.auth.chatgptPassthrough") },
             { value: "oauth", label: t("modal.badge.oauth") },
             { value: "local", label: t("modal.badge.local") },

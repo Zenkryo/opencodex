@@ -139,6 +139,8 @@ export type ProviderUpdatePatch = {
   project?: string;
   location?: string;
   apiKey?: string;
+  codeartsProjectId?: string;
+  codeartsSecretKey?: string;
   apiKeyTransport?: "x-api-key" | "bearer" | "";
   authMode?: string;
   note?: string;

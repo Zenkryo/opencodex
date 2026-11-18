@@ -34,6 +34,8 @@ export function authModeLabel(item: WorkspaceItem, t: TFn): string {
   if (usesUnverifiedVertexCredentials(item) || (item.vertexCredentialVerified === true && isVertexProvider(item))) return t("pws.vertexHostAuth");
   // Configured with authMode "key" (the registry's authKind), but no key is ever used.
   if (isSubscriptionCliProvider(item)) return t("modal.badge.subscriptionCli");
+  // CodeArts uses key-auth storage but authenticates every request with an AK/SK signature.
+  if (item.adapter === "codearts") return t("pws.auth.codeartsAkSk");
   switch (item.authMode) {
     case "oauth": return t("modal.badge.oauth");
     case "forward": return t("pws.auth.chatgptPassthrough");
