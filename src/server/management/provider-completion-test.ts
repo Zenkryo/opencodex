@@ -13,6 +13,7 @@ import { effectiveAdapterContract } from "../../adapters/registry";
 import { codeartsSignedHeaders } from "../../adapters/codearts";
 import { openAIChatTransport, stripBracketedModelSuffix } from "../../adapters/openai-chat/wire";
 import { buildResponsesTransport } from "../../adapters/openai-responses/transport";
+import { resolveOpenCodeGoTransport } from "../../providers/opencode-go-transport";
 import { openRouterProviderPayload, resolveOpenRouterRouting } from "../../providers/openrouter-routing";
 import { resolveVercelGatewayRouting, vercelGatewayProviderPayload } from "../../providers/vercel-gateway-routing";
 import { assertProviderDestinationAllowed, providerAllowsPrivateNetwork } from "../../lib/destination-policy";
@@ -90,7 +91,12 @@ function effectiveWire(adapter: string): Wire | undefined {
 function derive(config: OcxConfig, name: string, row: OcxProviderConfig, model: string) {
   const resolved = routedProviderConfig(name, row);
   const native = nativeModel(config, name, resolved, model);
-  const routed = resolveWireProtocolOverride(name, native, resolved);
+  const wireProvider = resolveWireProtocolOverride(name, native, resolved);
+  // OpenCode Go requires x-opencode-session on every inference request. Normal
+  // proxy traffic derives it from the request lane; diagnostics have no inbound
+  // request, so derive a stable lane from provider + model (must be deterministic
+  // because derive() is re-run for the beforeSend fingerprint check).
+  const routed = resolveOpenCodeGoTransport(wireProvider, `provider-completion-test:${name}:${native}`, resolved);
   const wire = effectiveWire(routed.adapter);
   if (!wire) throw new Error("unsupported adapter");
   const transport = wire === "openai-chat" ? openAIChatTransport(routed)

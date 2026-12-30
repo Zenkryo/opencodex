@@ -95,6 +95,14 @@ describe("completion test applicability and input", () => {
 });
 
 describe("bounded wire and model observations", () => {
+  test("opencode-go completion test sends x-opencode-session affinity header", async () => {
+    const f = fixture({ baseUrl: "https://opencode.ai/zen/go/v1" });
+    f.config.providers["opencode-go"] = f.row;
+    const result = await runProviderCompletionTest({ config: f.config, name: "opencode-go", model: "test-model" });
+    expect(result).toMatchObject({ applicable: true, ok: true, wire: "openai-chat", error: null });
+    expect(f.calls).toHaveLength(1);
+    expect(new Headers(f.calls[0]!.init!.headers).get("x-opencode-session")).toMatch(/^ocx_[0-9a-f]{32}$/);
+  });
   test("chat uses exact prompt/body, adapter path, static row, cap, and headers", async () => {
     const f = fixture({ chatCompletionsPath: "/custom/chat", headers: { "X-Provider": "fixture" } });
     const result = await f.run();
